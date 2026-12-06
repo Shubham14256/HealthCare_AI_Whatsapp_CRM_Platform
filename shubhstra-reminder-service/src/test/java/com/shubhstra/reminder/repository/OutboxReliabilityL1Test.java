@@ -27,9 +27,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 import com.shubhstra.reminder.domain.EventStatus;
@@ -56,8 +56,8 @@ class OutboxReliabilityL1Test {
     private static final String TRIGGER_FUNCTION = "public.fail_dead_letter_transition()";
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer("postgres:16")
                     .withDatabaseName("shubhstra_test")
                     .withUsername("test")
                     .withPassword("test");
