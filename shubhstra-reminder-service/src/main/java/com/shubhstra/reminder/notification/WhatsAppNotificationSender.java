@@ -14,6 +14,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
@@ -62,6 +64,14 @@ public class WhatsAppNotificationSender implements NotificationSender {
             throw new IllegalStateException("NOTIFICATION_FAKE_FAILURE requires the local Spring profile");
         }
         this.objectMapper = objectMapper;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void logNotificationMode() {
+        String activeMode = configuredMode == null
+                ? "AUTO (WhatsApp when doctor or master credentials exist; otherwise LOG)"
+                : configuredMode.name();
+        logger.info("Notification mode active: {}", activeMode);
     }
 
     @Override

@@ -67,7 +67,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.GET, "/health", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/health", "/actuator/health", "/actuator/health/readiness").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .requestMatchers("/actuator/**").denyAll()
                         .anyRequest().denyAll())

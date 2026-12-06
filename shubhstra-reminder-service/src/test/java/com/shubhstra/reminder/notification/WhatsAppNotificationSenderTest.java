@@ -114,6 +114,26 @@ class WhatsAppNotificationSenderTest {
     }
 
     @Test
+    void should_logConfiguredMode_whenApplicationIsReady() {
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        Logger logger = (Logger) LoggerFactory.getLogger(WhatsAppNotificationSender.class);
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            sender.logNotificationMode();
+
+            String logMessages = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .collect(Collectors.joining("\n"));
+            assertThat(logMessages).contains("Notification mode active: WHATSAPP");
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void should_throwRetryable_whenLocalRetryableFailureIsEnabled() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("local");
