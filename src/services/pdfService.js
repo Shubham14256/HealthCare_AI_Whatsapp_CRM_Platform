@@ -16,16 +16,15 @@ const __dirname = path.dirname(__filename);
 /**
  * Generate patient history PDF report
  * @param {string} patientId - Patient's UUID
+ * @param {string} doctorId - Authenticated doctor's UUID
  * @returns {Promise<string|null>} - Path to generated PDF file
  */
-export const generatePatientReport = async (patientId) => {
+export const generatePatientReport = async (patientId, doctorId) => {
   try {
-    if (!patientId) {
-      console.warn('⚠️  Patient ID is required');
+    if (!patientId || !doctorId) {
+      console.warn('Patient and doctor IDs are required to generate a report');
       return null;
     }
-
-    console.log(`📄 Generating PDF report for patient: ${patientId}`);
 
     // Fetch patient details
     const { data: patient, error: patientError } = await supabase
@@ -41,10 +40,11 @@ export const generatePatientReport = async (patientId) => {
         )
       `)
       .eq('id', patientId)
+      .eq('doctor_id', doctorId)
       .single();
 
     if (patientError || !patient) {
-      console.error('❌ Patient not found:', patientError);
+      console.error('Patient report data could not be loaded');
       return null;
     }
 
@@ -53,28 +53,21 @@ export const generatePatientReport = async (patientId) => {
       .from('appointments')
       .select('*')
       .eq('patient_id', patientId)
+      .eq('doctor_id', doctorId)
       .order('appointment_time', { ascending: false })
       .limit(5);
 
     if (appointmentsError) {
-      console.error('❌ Error fetching appointments:', appointmentsError);
+      console.error('Patient report appointments could not be loaded');
       return null;
     }
 
-    console.log(`✅ Patient data fetched: ${patient.name}`);
-    console.log(`   Appointments: ${appointments?.length || 0}`);
-
     // Create PDF
     const pdfPath = await createPDF(patient, appointments || []);
-
-    if (pdfPath) {
-      console.log(`✅ PDF generated successfully: ${pdfPath}`);
-    }
-
     return pdfPath;
 
-  } catch (error) {
-    console.error('❌ Error in generatePatientReport:', error);
+  } catch {
+    console.error('Patient report generation failed');
     return null;
   }
 };
@@ -266,10 +259,9 @@ export const deletePDF = (filepath) => {
   try {
     if (fs.existsSync(filepath)) {
       fs.unlinkSync(filepath);
-      console.log(`🗑️  PDF file deleted: ${filepath}`);
     }
-  } catch (error) {
-    console.error('❌ Error deleting PDF:', error);
+  } catch {
+    console.error('Generated patient report cleanup failed');
   }
 };
 

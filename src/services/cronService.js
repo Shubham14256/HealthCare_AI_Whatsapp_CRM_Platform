@@ -150,7 +150,7 @@ const appointmentReminderJob = () => {
 
           const clinicName = doctor.clinic_name || `Dr. ${doctor.name}'s Clinic`;
 
-          console.log(`📤 Sending reminder to ${patient.name} (${patient.phone_number})`);
+          console.log('Sending appointment reminder');
 
           // Prepare template components
           const components = [
@@ -200,7 +200,7 @@ const appointmentReminderJob = () => {
             if (updateError) {
               console.error(`❌ Error updating reminder status:`, updateError);
             } else {
-              console.log(`✅ Reminder sent to ${patient.name}`);
+              console.log('Appointment reminder sent');
               successCount++;
             }
           } else {
@@ -303,7 +303,7 @@ const paymentRecoveryJob = () => {
 
           const clinicName = doctor.clinic_name || `Dr. ${doctor.name}'s Clinic`;
 
-          console.log(`📤 Sending payment reminder to ${patient.name} (₹${amount})`);
+          console.log('Sending payment reminder');
 
           // Prepare template components
           const components = [
@@ -340,7 +340,7 @@ const paymentRecoveryJob = () => {
             components,
           });
 
-          console.log(`✅ Payment reminder sent to ${patient.name}`);
+          console.log('Payment reminder sent');
           successCount++;
 
         } catch (sendError) {
@@ -558,7 +558,7 @@ const patientRecallJob = () => {
 
           const clinicName = doctor.clinic_name || `Dr. ${doctor.name}'s Clinic`;
 
-          console.log(`📤 Sending recall message to ${patient.name} (${patient.phone_number})`);
+          console.log('Sending patient recall message');
           console.log(`   Last visit: ${monthsAgo} months ago`);
 
           // Prepare template components
@@ -604,7 +604,7 @@ const patientRecallJob = () => {
             if (updateError) {
               console.error(`❌ Error updating recall timestamp:`, updateError);
             } else {
-              console.log(`✅ Recall message sent to ${patient.name}`);
+              console.log('Patient recall message sent');
               successCount++;
             }
           } else {
@@ -762,7 +762,7 @@ const weeklyHealthTipsJob = () => {
 
       for (const patient of patients) {
         try {
-          console.log(`📤 Sending to ${patient.name} (${patient.phone_number})`);
+          console.log('Sending health tip');
 
           // Add personalized greeting
           const personalizedTip = `Hello ${patient.name || 'there'}! 👋\n\n${healthTip}\n\n` +
@@ -770,14 +770,14 @@ const weeklyHealthTipsJob = () => {
 
           await sendTextMessage(patient.phone_number, personalizedTip);
 
-          console.log(`✅ Health tip sent to ${patient.name}`);
+          console.log('Health tip sent');
           successCount++;
 
           // Add small delay to avoid rate limiting (100ms between messages)
           await new Promise(resolve => setTimeout(resolve, 100));
 
         } catch (sendError) {
-          console.error(`❌ Error sending to ${patient.name}:`, sendError.message);
+          console.error('Failed to send health tip');
           failCount++;
         }
       }
@@ -833,7 +833,7 @@ export const sendManualHealthTip = async (limit = 5) => {
         successCount++;
         await new Promise(resolve => setTimeout(resolve, 100));
       } catch (error) {
-        console.error(`❌ Error sending to ${patient.name}:`, error.message);
+        console.error('Failed to send health tip');
       }
     }
 
@@ -939,7 +939,7 @@ export const runPatientRecallJob = async () => {
 
         const clinicName = doctor.clinic_name || `Dr. ${doctor.name}'s Clinic`;
 
-        console.log(`📤 Sending recall message to ${patient.name} (${patient.phone_number})`);
+        console.log('Sending patient recall message');
 
         const components = [
           {

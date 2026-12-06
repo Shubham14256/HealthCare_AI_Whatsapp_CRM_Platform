@@ -10,6 +10,20 @@ import {
 } from './outboxService.js';
 import { getAppointmentReminderSchedule } from '../utils/reminderSchedule.js';
 
+export const getPatientByPhoneForDoctor = async (phoneNumber, doctorId) => {
+  if (!phoneNumber || !doctorId) return null;
+
+  const { data, error } = await supabase
+    .from('patients')
+    .select('id, phone_number')
+    .eq('phone_number', phoneNumber)
+    .eq('doctor_id', doctorId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+};
+
 /**
  * Upsert patient (insert or update)
  * Creates new patient if doesn't exist, updates last_seen_at if exists
@@ -29,8 +43,6 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
     // Clean phone number
     const cleanedPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
 
-    console.log(`💾 Upserting patient: ${cleanedPhone}`);
-
     // Check if patient exists
     const { data: existingPatient, error: checkError } = await supabase
       .from('patients')
@@ -40,14 +52,12 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
 
     if (checkError && checkError.code !== 'PGRST116') {
       // Error other than "not found"
-      console.error('❌ Error checking patient:', checkError);
+      console.error('Patient lookup failed during upsert');
       return null;
     }
 
     if (existingPatient) {
       // Patient exists - update last_seen_at and name if provided
-      console.log(`✅ Patient exists (ID: ${existingPatient.id}) - Updating last_seen_at`);
-
       const updateData = {
         last_seen_at: new Date().toISOString(),
       };
@@ -55,7 +65,6 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
       // Update name if provided and different
       if (name && name !== existingPatient.name) {
         updateData.name = name;
-        console.log(`   Updating name: ${name}`);
       }
 
       const { data: updatedPatient, error: updateError } = await supabase
@@ -66,7 +75,7 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
         .single();
 
       if (updateError) {
-        console.error('❌ Error updating patient:', updateError);
+        console.error('Patient update failed during upsert');
         return existingPatient; // Return existing data even if update fails
       }
 
@@ -75,8 +84,6 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
 
     } else {
       // Patient doesn't exist - create new
-      console.log('📝 Creating new patient...');
-
       const { data: newPatient, error: insertError } = await supabase
         .from('patients')
         .insert({
@@ -90,16 +97,15 @@ export const upsertPatient = async (phoneNumber, doctorId, name = null) => {
         .single();
 
       if (insertError) {
-        console.error('❌ Error creating patient:', insertError);
+        console.error('Patient creation failed during upsert');
         return null;
       }
 
-      console.log(`✅ New patient created (ID: ${newPatient.id})`);
       return newPatient;
     }
 
-  } catch (error) {
-    console.error('❌ Exception in upsertPatient:', error);
+  } catch {
+    console.error('Unexpected error while saving a patient');
     return null;
   }
 };
@@ -126,16 +132,15 @@ export const getPatientByPhone = async (phoneNumber) => {
 
     if (error) {
       if (error.code === 'PGRST116') {
-        console.log(`ℹ️  No patient found with phone: ${cleanedPhone}`);
         return null;
       }
-      console.error('❌ Error querying patient:', error);
+      console.error('Patient lookup failed');
       return null;
     }
 
     return data;
-  } catch (error) {
-    console.error('❌ Exception in getPatientByPhone:', error);
+  } catch {
+    console.error('Unexpected error while looking up a patient');
     return null;
   }
 };

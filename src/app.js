@@ -8,6 +8,8 @@ import cors from 'cors';
 import webhookRoutes from './routes/webhookRoutes.js';
 import liveChatRoutes from './routes/liveChatRoutes.js';
 import supabase from './config/supabaseClient.js';
+import { createAdminAuthMiddleware } from './middleware/adminAuth.js';
+import { createDoctorAuthMiddleware } from './middleware/doctorAuth.js';
 import {
   rescheduleAppointment,
   updateAppointmentStatus,
@@ -28,8 +30,12 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// Middleware
-app.use(express.json()); // Parse JSON request bodies
+// Preserve the exact request bytes so Meta webhook signatures can be verified.
+app.use(express.json({
+  verify: (req, res, buffer) => {
+    req.rawBody = Buffer.from(buffer);
+  },
+}));
 app.use(express.urlencoded({ extended: true })); // Parse URL-encoded bodies
 
 // Health check endpoint
@@ -80,6 +86,9 @@ const getDoctorIdFromRequest = async (req, res) => {
   return doctor.id;
 };
 
+const doctorAuth = createDoctorAuthMiddleware(supabase);
+const adminAuth = createAdminAuthMiddleware(supabase);
+
 app.patch('/api/appointments/:appointmentId/status', async (req, res) => {
   try {
     const doctorId = await getDoctorIdFromRequest(req, res);
@@ -100,8 +109,8 @@ app.patch('/api/appointments/:appointmentId/status', async (req, res) => {
     }
 
     return res.status(200).json({ data: appointment });
-  } catch (error) {
-    console.error('❌ Error updating appointment status:', error.message);
+  } catch {
+    console.error('Appointment status update failed');
     return res.status(500).json({ error: 'Could not update appointment status' });
   }
 });
@@ -126,58 +135,56 @@ app.patch('/api/appointments/:appointmentId/reschedule', async (req, res) => {
     }
 
     return res.status(200).json({ data: appointment });
-  } catch (error) {
-    console.error('❌ Error rescheduling appointment:', error.message);
+  } catch {
+    console.error('Appointment rescheduling failed');
     return res.status(500).json({ error: 'Could not reschedule appointment' });
   }
 });
 
 // Trigger recall campaign manually
-app.post('/api/trigger-recall', async (req, res) => {
+app.post('/api/trigger-recall', adminAuth, async (req, res) => {
   try {
-    console.log('📢 Manual recall campaign triggered');
-    
-    // Import the recall function from cronService
     const { runPatientRecallJob } = await import('./services/cronService.js');
-    
-    // Run the recall job
     await runPatientRecallJob();
-    
-    res.json({ success: true, message: 'Recall campaign triggered successfully' });
-  } catch (error) {
-    console.error('Error triggering recall:', error);
-    res.status(500).json({ success: false, error: error.message });
+    return res.json({ success: true, message: 'Recall campaign triggered successfully' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Could not trigger recall campaign' });
   }
 });
 
 // Generate and send patient report
-app.post('/api/generate-report', async (req, res) => {
+app.post('/api/generate-report', doctorAuth, async (req, res) => {
+  let pdfService;
+  let pdfPath;
   try {
-    const { patientId, patientName, phoneNumber } = req.body;
-    
-    if (!patientId || !phoneNumber) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    const { patientId } = req.body || {};
+    if (!patientId) {
+      return res.status(400).json({ error: 'patientId is required' });
     }
-    
-    console.log(`📄 Generating report for patient: ${patientName || phoneNumber}`);
-    
-    const pdfService = await import('./services/pdfService.js');
+
+    const { data: patient, error: patientError } = await supabase
+      .from('patients')
+      .select('id, phone_number')
+      .eq('id', patientId)
+      .eq('doctor_id', req.doctorId)
+      .maybeSingle();
+
+    if (patientError) throw patientError;
+    if (!patient) return res.status(404).json({ error: 'Patient not found' });
+
+    pdfService = await import('./services/pdfService.js');
     const whatsappService = await import('./services/whatsappService.js');
-    
-    // Generate PDF
-    const pdfPath = await pdfService.generatePatientReport(patientId);
-    
-    // Send via WhatsApp
-    await whatsappService.sendDocument(phoneNumber, pdfPath, `Patient_Report_${patientName || 'Unknown'}.pdf`);
-    
-    // Delete the file
-    const fs = await import('fs');
-    fs.unlinkSync(pdfPath);
-    
-    res.json({ success: true, message: 'Report generated and sent successfully' });
-  } catch (error) {
-    console.error('Error generating report:', error);
-    res.status(500).json({ success: false, error: error.message });
+    pdfPath = await pdfService.generatePatientReport(patientId, req.doctorId);
+    if (!pdfPath) {
+      return res.status(500).json({ error: 'Could not generate patient report' });
+    }
+
+    await whatsappService.sendDocument(patient.phone_number, pdfPath, 'Patient_Report.pdf');
+    return res.json({ success: true, message: 'Report generated and sent successfully' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Could not generate or send patient report' });
+  } finally {
+    if (pdfPath && pdfService) pdfService.deletePDF(pdfPath);
   }
 });
 
@@ -197,7 +204,7 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('❌ Unhandled error:', err);
+  console.error('Unhandled API error');
   res.status(500).json({
     status: 'error',
     message: 'Internal server error',

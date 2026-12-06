@@ -85,6 +85,8 @@ control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports
 | --- | --- | --- |
 | Backend | `PORT`, `NODE_ENV` | HTTP port and runtime mode |
 | Backend | `WEBHOOK_VERIFY_TOKEN` | Meta webhook verification |
+| Backend | `META_APP_SECRET` | Verifies the signature on incoming Meta webhook POST requests |
+| Backend | `ADMIN_EMAILS` | Comma-separated, case-insensitive allowlist for backend admin operations |
 | Backend | `SUPABASE_URL` | Supabase project URL |
 | Backend | `SUPABASE_SERVICE_ROLE_KEY` | Server-only privileged database and RPC access |
 | Backend | `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID` | WhatsApp Cloud API credentials |
@@ -95,6 +97,7 @@ control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports
 | Dashboard | `NEXT_PUBLIC_API_URL` | Node backend URL used by dashboard API calls |
 | Dashboard | `NEXT_PUBLIC_REMINDER_API_URL` | Spring reminder service URL used by the reminders page |
 | Dashboard server | `SUPABASE_SERVICE_ROLE_KEY` | Server-only dashboard admin route; never expose to browser code |
+| Dashboard server | `ADMIN_EMAILS` | Comma-separated, case-insensitive allowlist for doctor account creation |
 | Reminder service | `PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD` | HTTP port and Postgres connection |
 | Reminder service local Compose | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Local Postgres container; use the same credentials for `DB_*` |
 | Reminder service | `SUPABASE_URL` | Supabase URL used for JWT issuer validation |
@@ -112,6 +115,16 @@ control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports
   Security (RLS) scopes tenant data. The service-role key is server-only.
 - Node API routes verify Supabase bearer tokens and resolve the doctor from the verified
   user identity rather than trusting a client-supplied doctor ID.
+- Dashboard doctor provisioning and the backend recall trigger require a valid Supabase
+  bearer token for an email listed in `ADMIN_EMAILS`. Configure that list in both the
+  dashboard hosting environment and backend environment as applicable.
+- The dashboard doctor-provisioning endpoint has a per-IP in-memory rate limit. On
+  multi-instance deployments it is instance-local; trust `x-forwarded-for` only when
+  set by the hosting proxy, since clients must not be allowed to choose their own IP.
+- The Meta webhook verification GET is intentionally public. Incoming webhook POST
+  requests require `META_APP_SECRET` signature verification. The Android missed-call
+  endpoint requires a doctor's Supabase bearer token and only sends to a patient already
+  associated with that doctor.
 - The reminder service prefers Supabase JWKS verification restricted to ES256/RS256;
   HS256 is a fallback configuration. API endpoints require a valid JWT, doctors resolve
   from the verified `sub`, and email fallback is disabled by default.

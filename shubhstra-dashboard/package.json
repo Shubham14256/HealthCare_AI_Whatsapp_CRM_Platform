@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test app/api/admin/create-doctor/handler.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
@@ -15,7 +16,8 @@
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-qr-code": "^2.0.18"
+    "react-qr-code": "^2.0.18",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.10.6",
