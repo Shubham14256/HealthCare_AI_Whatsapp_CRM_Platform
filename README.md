@@ -27,7 +27,7 @@ worker, database schema, WhatsApp credentials, and Supabase JWT settings are rea
 
 ## Local development
 
-Requirements: Node.js 20+, npm, Java 17, Maven, and Docker (for the local reminder
+Requirements: Node.js 20.19+, npm, Java 17, Maven, and Docker (for the local reminder
 Postgres instance). Run commands from the repository root unless noted.
 
 1. Copy the relevant examples to local environment files:
@@ -35,11 +35,17 @@ Postgres instance). Run commands from the repository root unless noted.
    - Dashboard: `shubhstra-dashboard/.env.example` to `shubhstra-dashboard/.env.local`
    - Reminder worker: `shubhstra-reminder-service/.env.example` to
      `shubhstra-reminder-service/.env`
-2. Replace placeholders with your own development credentials. Use the Supabase schema
-   in `shubhstra-reminder-service/db/schema.sql` for a fresh Supabase project.
+2. Replace placeholders with your own development credentials. Use
+   `shubhstra-reminder-service/db/schema.sql` for a fresh Supabase project.
+   **Do not run `shubhstra-reminder-service/db/000_local_supabase_roles.sql` on Supabase.**
+   It is mounted only by the local Docker Compose setup to create compatibility roles in
+   local PostgreSQL; Supabase manages those roles itself.
 3. Install and start the backend:
    ```sh
    npm ci
+   npm run check:secrets
+   npm run lint
+   npm test
    npm run dev
    ```
 4. In a separate terminal, start the dashboard:
@@ -52,18 +58,20 @@ Postgres instance). Run commands from the repository root unless noted.
    ```sh
    cd shubhstra-reminder-service
    docker compose up -d postgres
-   mvn spring-boot:run
    ```
-   The compose file initializes the local outbox tables and enqueue RPC. It does not
-   provision Supabase Auth, clinic tables, or real WhatsApp credentials. Spring Boot
-   reads process environment variables; it does not automatically load `.env`. For
-   PowerShell, set the worker values in that terminal before `mvn spring-boot:run`:
+   Set `DB_PASSWORD` to the same value as `POSTGRES_PASSWORD` in the worker's `.env`.
+   The compose file initializes local compatibility roles, the outbox tables, and enqueue
+   RPC. It does not provision Supabase Auth, clinic tables, or real WhatsApp credentials.
+   Spring Boot reads process environment variables; it does not automatically load `.env`.
+   In PowerShell, set the worker values before starting the service:
    ```powershell
+   Set-Location shubhstra-reminder-service
    $env:DB_URL = "jdbc:postgresql://localhost:5432/shubhstra_reminders"
    $env:DB_USER = "shubhstra"
    $env:DB_PASSWORD = "replace-with-local-postgres-password"
    $env:SUPABASE_URL = "https://your-project.supabase.co"
    $env:SUPABASE_JWKS_URL = "https://your-project.supabase.co/auth/v1/.well-known/jwks.json"
+   $env:ALLOWED_ORIGINS = "http://localhost:3001"
    $env:WHATSAPP_TOKEN = "replace-with-whatsapp-access-token"
    $env:PHONE_NUMBER_ID = "replace-with-whatsapp-phone-number-id"
    mvn spring-boot:run
@@ -78,13 +86,14 @@ on port 8080. Dashboard requests use `NEXT_PUBLIC_API_URL` and
 
 ## Environment variables
 
-All example files contain placeholders only. Do not copy secret values into source
-control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports.
+Example files use placeholder credentials and local defaults. Replace credentials with
+your own development values; never commit real secrets or put them in CI configuration,
+dashboard `NEXT_PUBLIC_*` variables, or issue reports.
 
 | Application | Variable | Purpose |
 | --- | --- | --- |
 | Backend | `PORT`, `NODE_ENV` | HTTP port and runtime mode |
-| Backend | `WEBHOOK_VERIFY_TOKEN` | Meta webhook verification |
+| Backend | `WEBHOOK_VERIFY_TOKEN` | Required at startup; validates Meta webhook verification GET requests |
 | Backend | `META_APP_SECRET` | Verifies the signature on incoming Meta webhook POST requests |
 | Backend | `ADMIN_EMAILS` | Comma-separated, case-insensitive allowlist for backend admin operations |
 | Backend | `SUPABASE_URL` | Supabase project URL |
@@ -106,18 +115,21 @@ control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports
 | Reminder service | `ALLOWED_ORIGINS` | Allowed CORS origins, comma-separated |
 | Reminder service | `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID` | Fallback WhatsApp credentials when doctor-specific credentials are absent |
 | Reminder service | `WHATSAPP_API_VERSION`, `WHATSAPP_CONNECT_TIMEOUT`, `WHATSAPP_READ_TIMEOUT` | WhatsApp endpoint and HTTP timeouts |
-| Reminder service | `WORKER_BATCH_SIZE`, `WORKER_LEASE_SECONDS`, `WORKER_POLL_DELAY_MS` | Worker claim batch and polling configuration |
+| Reminder service | `WORKER_BATCH_SIZE`, `WORKER_LEASE_SECONDS`, `WORKER_POLL_DELAY_MS`, `WORKER_ID` | Worker claim batch, lease, polling, and instance identity |
 | Reminder service | `RETRY_BASE_SECONDS`, `RETRY_CAP_SECONDS` | Exponential retry delay bounds |
+| Reminder service | `DOCTOR_CACHE_TTL`, `ALLOW_EMAIL_FALLBACK` | Doctor lookup cache lifetime and opt-in legacy email identity fallback |
 
 ## Security decisions
 
 - The dashboard uses only the Supabase anon key in browser code; Supabase Row Level
-  Security (RLS) scopes tenant data. The service-role key is server-only.
-- Node API routes verify Supabase bearer tokens and resolve the doctor from the verified
-  user identity rather than trusting a client-supplied doctor ID.
-- Dashboard doctor provisioning and the backend recall trigger require a valid Supabase
-  bearer token for an email listed in `ADMIN_EMAILS`. Configure that list in both the
-  dashboard hosting environment and backend environment as applicable.
+  Security (RLS) policies scope tenant data to `auth.uid()` and `doctors.auth_user_id`.
+  The service-role key is server-only and bypasses RLS, so server APIs enforce ownership
+  explicitly.
+- Node doctor APIs verify Supabase bearer tokens and derive doctor identity from the
+  verified user. Patient and appointment reads/updates are scoped to that doctor.
+- Dashboard doctor provisioning and the Node recall trigger verify a Supabase bearer
+  token and allow only emails in `ADMIN_EMAILS`. Provisioning also validates inputs,
+  links `doctors.auth_user_id`, and applies an in-memory per-IP limit.
 - The dashboard doctor-provisioning endpoint has a per-IP in-memory rate limit. On
   multi-instance deployments it is instance-local; trust `x-forwarded-for` only when
   set by the hosting proxy, since clients must not be allowed to choose their own IP.
@@ -126,28 +138,43 @@ control, CI configuration, dashboard `NEXT_PUBLIC_*` variables, or issue reports
   endpoint requires a doctor's Supabase bearer token and only sends to a patient already
   associated with that doctor.
 - The reminder service prefers Supabase JWKS verification restricted to ES256/RS256;
-  HS256 is a fallback configuration. API endpoints require a valid JWT, doctors resolve
-  from the verified `sub`, and email fallback is disabled by default.
-- The outbox enqueue and cancellation RPCs are restricted to `service_role`. Reminder
-  payloads use placeholders and avoid patient phone/name data.
-- Worker leases and `FOR UPDATE SKIP LOCKED` allow multiple workers to claim disjoint
-  batches. Delivery is at-least-once: a process crash after WhatsApp accepts a message
-  but before the database marks it sent can cause a repeat.
+  HS256 is a legacy fallback only when JWKS is unset. Worker API endpoints require a
+  valid JWT and resolve doctors from the verified `sub`; email fallback is disabled by
+  default.
+- The outbox has a unique idempotency key. Worker leases and `FOR UPDATE SKIP LOCKED`
+  let concurrent workers claim disjoint events; exhausted or permanent failures move
+  to the dead-letter table. Enqueue/cancel RPCs are restricted to `service_role`.
+- Node and the Java worker share the same Supabase/PostgreSQL doctor, patient, appointment,
+  and reminder-outbox database. Reminder payloads use placeholders rather than patient
+  names or phone numbers.
 
-## Known limitations and next steps
+## Known limitations
 
+- Delivery is at-least-once, not exactly-once. If WhatsApp accepts a message but writing
+  the `SENT` state fails, an expired lease can allow a retry and duplicate delivery.
+- Doctor-specific WhatsApp access tokens are currently stored as plaintext in the
+  `doctors` table. Database access controls apply, but application-level encryption at
+  rest is not implemented and is needed before production use.
+- Rescheduling is available through the authenticated Node API, but the dashboard has
+  no reschedule UI.
+- Node and Java intentionally share one database; schema changes and deployments must
+  remain compatible across both services.
 - The worker needs an actual Supabase project/schema and valid WhatsApp/JWT settings to
   exercise end-to-end; local Docker Postgres alone does not reproduce Supabase Auth,
   RLS, or doctor tables.
-- Delivery is at-least-once, not exactly-once. A WhatsApp send followed by a database
-  failure has a small duplicate-delivery window.
-- A failed cancellation after an appointment status/time update can leave old reminder
-  events until the cancellation is retried or the worker's appointment eligibility
-  guard skips them. Reschedule is implemented in the Node API but not yet exposed as a
-  dashboard workflow.
-- CI validates backend JavaScript syntax and tests, builds the dashboard, and runs the
-  reminder-service Maven verification. It uses placeholders and does not perform live
-  deployment or external-service integration tests.
+- The initial audit (2026-12-06) found 9 root runtime advisories and, in the dashboard,
+  6 runtime plus 5 dev-only advisories. After safe, non-forced `npm audit fix` updates,
+  the root has none (runtime: 0, dev-only: 0); the dashboard has two runtime and no
+  dev-only advisories. The remaining findings are `next` (moderate) and its nested
+  `postcss` 8.4.31 dependency (high; CSS output XSS and attacker-controlled source-map
+  file disclosure/path traversal; GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q,
+  GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849). npm offers a fix by upgrading Next to
+  16.5.0, a major-version change; it was not applied to avoid an unvalidated breaking
+  upgrade.
+- CI runs the tracked-file secret scan, backend ESLint and tests, dashboard production
+  build, and reminder-service Maven verification. The dashboard build uses placeholder
+  Supabase settings; CI does not perform live deployment or external-service integration
+  tests.
 - Before enabling Java reminders in production, run the Supabase schema, verify the
   worker can connect using a Supabase direct/session-mode connection (not transaction
   pooling for `SKIP LOCKED`), set server-only credentials in the hosting platform, and

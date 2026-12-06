@@ -3,12 +3,9 @@
  * Starts the Express server and initializes cron jobs
  */
 
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import app from './src/app.js';
 import { initializeCronJobs } from './src/services/cronService.js';
-
-// Load environment variables
-dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'development';

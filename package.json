@@ -7,8 +7,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "lint": "node scripts/lint.js",
-    "test": "node --test test/clinicTime.test.js test/doctorAuth.test.js test/metaWebhookSignature.test.js"
+    "lint": "eslint eslint.config.js server.js src test scripts",
+    "check:secrets": "node scripts/check-secrets.js",
+    "test": "node --test test/clinicTime.test.js test/doctorAuth.test.js test/metaWebhookSignature.test.js test/checkSecrets.test.js"
   },
   "keywords": [
     "whatsapp",
@@ -29,5 +30,9 @@
     "form-data": "^4.0.5",
     "node-cron": "^4.2.1",
     "pdfkit": "^0.17.2"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
   }
 }

@@ -16,12 +16,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 20.19.0
           cache: npm
           cache-dependency-path: package-lock.json
+      - name: Check tracked files for secrets
+        run: npm run check:secrets
       - run: npm ci
-      - run: npm run lint
-      - run: npm test
+      - name: Run backend ESLint
+        run: npm run lint
+      - name: Run backend tests
+        run: npm test
 
   dashboard:
     name: Dashboard build
@@ -39,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 20.19.0
           cache: npm
           cache-dependency-path: shubhstra-dashboard/package-lock.json
       - run: npm ci
