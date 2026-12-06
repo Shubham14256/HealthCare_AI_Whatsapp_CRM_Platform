@@ -33,14 +33,12 @@ export default function PatientsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
-  const [doctorId, setDoctorId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // API URL from environment variable
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
   useEffect(() => {
-    fetchDoctorId();
     fetchPatients();
   }, []);
 
@@ -62,19 +60,6 @@ export default function PatientsPage() {
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const fetchDoctorId = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const { data } = await supabase
-      .from('doctors')
-      .select('id')
-      .eq('email', user.email)
-      .single();
-
-    if (data) setDoctorId(data.id);
   };
 
   const fetchPatients = async () => {
@@ -109,7 +94,12 @@ export default function PatientsPage() {
   const fetchMessages = async () => {
     if (!selectedPatient) return;
     try {
-      const response = await fetch(`${API_URL}/api/live-chat/messages/${selectedPatient.id}`);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const response = await fetch(`${API_URL}/api/live-chat/messages/${selectedPatient.id}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
       const data = await response.json();
       if (data.success) setMessages(data.messages);
     } catch (error) {
@@ -133,16 +123,24 @@ export default function PatientsPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !selectedPatient || !doctorId) return;
+    if (!newMessage.trim() || !selectedPatient) return;
 
     setSending(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        alert('Please sign in again to send a message.');
+        return;
+      }
+
       const response = await fetch(`${API_URL}/api/live-chat/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
         body: JSON.stringify({
           patientId: selectedPatient.id,
-          doctorId: doctorId,
           messageBody: newMessage
         })
       });
@@ -173,14 +171,22 @@ export default function PatientsPage() {
   };
 
   const handleToggleBot = async () => {
-    if (!selectedPatient || !doctorId) return;
+    if (!selectedPatient) return;
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        alert('Please sign in again to change bot settings.');
+        return;
+      }
+
       const response = await fetch(`${API_URL}/api/live-chat/toggle-bot`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
         body: JSON.stringify({
           patientId: selectedPatient.id,
-          doctorId: doctorId,
           pause: !selectedPatient.is_bot_paused
         })
       });
