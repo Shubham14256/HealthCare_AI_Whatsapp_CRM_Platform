@@ -16,7 +16,6 @@ dotenv.config();
 const getCredentials = (doctor) => {
   // Priority 1: Use doctor-specific credentials if available
   if (doctor?.whatsapp_access_token && doctor?.whatsapp_phone_number_id) {
-    console.log(`🔑 Using doctor-specific credentials for: ${doctor.name}`);
     return {
       token: doctor.whatsapp_access_token,
       phoneNumberId: doctor.whatsapp_phone_number_id,
@@ -24,7 +23,6 @@ const getCredentials = (doctor) => {
   }
 
   // Priority 2: Fallback to environment variables (master account)
-  console.log('🔑 Using master account credentials from .env');
   return {
     token: process.env.WHATSAPP_TOKEN,
     phoneNumberId: process.env.PHONE_NUMBER_ID,
@@ -60,11 +58,6 @@ export const sendMessage = async (to, data, doctor = null) => {
       ...data,
     };
 
-    console.log('📤 Sending message to WhatsApp API...');
-    console.log('Recipient:', to);
-    console.log('Phone Number ID:', phoneNumberId);
-    console.log('Payload:', JSON.stringify(payload, null, 2));
-
     const response = await axios.post(WHATSAPP_API_URL, payload, {
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -72,18 +65,12 @@ export const sendMessage = async (to, data, doctor = null) => {
       },
     });
 
-    console.log('✅ Message sent successfully');
-    console.log('Response:', response.data);
-
     return response.data;
   } catch (error) {
-    console.error('❌ Error sending message to WhatsApp API:');
+    console.error('WhatsApp message request failed');
     
     if (error.response) {
       // API responded with error
-      console.error('Status:', error.response.status);
-      console.error('Error Data:', JSON.stringify(error.response.data, null, 2));
-
       // Extract error details
       const errorData = error.response.data?.error;
       const errorCode = errorData?.code;
@@ -102,13 +89,6 @@ export const sendMessage = async (to, data, doctor = null) => {
       // Handle specific error codes
       if (errorCode === 131047 || errorCode === 131026) {
         // 24-hour window expired
-        console.warn('\n⚠️  ═══════════════════════════════════════════════');
-        console.warn('⚠️  24-Hour Window Expired');
-        console.warn('⚠️  ═══════════════════════════════════════════════');
-        console.warn(`⚠️  Recipient: ${to}`);
-        console.warn('⚠️  Cannot send message - patient must reply first');
-        console.warn('⚠️  ═══════════════════════════════════════════════\n');
-        
         structuredError.userMessage = '24-hour window expired. Patient must reply to the bot first before you can send messages.';
         structuredError.canRetry = false;
       } else if (errorCode === 131031) {
@@ -136,7 +116,6 @@ export const sendMessage = async (to, data, doctor = null) => {
       throw err;
     } else if (error.request) {
       // Request made but no response
-      console.error('No response received from WhatsApp API');
       const err = new Error('WhatsApp API not responding. Please try again.');
       err.whatsappError = {
         code: 'NO_RESPONSE',
@@ -147,7 +126,7 @@ export const sendMessage = async (to, data, doctor = null) => {
       throw err;
     } else {
       // Error in request setup
-      console.error('Error:', error.message);
+      console.error('WhatsApp request could not be prepared');
       const err = new Error('Failed to send message. Please try again.');
       err.whatsappError = {
         code: 'REQUEST_ERROR',
@@ -169,8 +148,6 @@ export const sendMessage = async (to, data, doctor = null) => {
  */
 export const sendTextMessage = async (to, text, doctor = null) => {
   try {
-    console.log(`💬 Sending text message to ${to}`);
-    
     const data = {
       type: 'text',
       text: {
@@ -181,7 +158,7 @@ export const sendTextMessage = async (to, text, doctor = null) => {
 
     return await sendMessage(to, data, doctor);
   } catch (error) {
-    console.error('❌ Error in sendTextMessage:', error.message);
+    console.error('Failed to send WhatsApp text message');
     throw error;
   }
 };
@@ -197,8 +174,6 @@ export const sendTextMessage = async (to, text, doctor = null) => {
  */
 export const sendListMessage = async (to, headerText, bodyText, sections, doctor = null) => {
   try {
-    console.log(`📋 Sending list message to ${to}`);
-    
     const data = {
       type: 'interactive',
       interactive: {
@@ -219,7 +194,7 @@ export const sendListMessage = async (to, headerText, bodyText, sections, doctor
 
     return await sendMessage(to, data, doctor);
   } catch (error) {
-    console.error('❌ Error in sendListMessage:', error.message);
+    console.error('Failed to send WhatsApp list message');
     throw error;
   }
 };
@@ -234,8 +209,6 @@ export const sendListMessage = async (to, headerText, bodyText, sections, doctor
  */
 export const sendButtonMessage = async (to, bodyText, buttons, doctor = null) => {
   try {
-    console.log(`🔘 Sending button message to ${to}`);
-    
     // WhatsApp allows max 3 buttons
     if (buttons.length > 3) {
       throw new Error('Maximum 3 buttons allowed');
@@ -262,7 +235,7 @@ export const sendButtonMessage = async (to, bodyText, buttons, doctor = null) =>
 
     return await sendMessage(to, data, doctor);
   } catch (error) {
-    console.error('❌ Error in sendButtonMessage:', error.message);
+    console.error('Failed to send WhatsApp button message');
     throw error;
   }
 };
@@ -279,9 +252,6 @@ export const sendButtonMessage = async (to, bodyText, buttons, doctor = null) =>
  */
 export const sendLocationMessage = async (to, latitude, longitude, name, address, doctor = null) => {
   try {
-    console.log(`📍 Sending location message to ${to}`);
-    console.log(`Location: ${name} (${latitude}, ${longitude})`);
-    
     const data = {
       type: 'location',
       location: {
@@ -294,7 +264,7 @@ export const sendLocationMessage = async (to, latitude, longitude, name, address
 
     return await sendMessage(to, data, doctor);
   } catch (error) {
-    console.error('❌ Error in sendLocationMessage:', error.message);
+    console.error('Failed to send WhatsApp location message');
     throw error;
   }
 };
@@ -310,9 +280,6 @@ export const sendLocationMessage = async (to, latitude, longitude, name, address
  */
 export const sendTemplateMessage = async (to, templateName, languageCode = 'en_US', components = [], doctor = null) => {
   try {
-    console.log(`📋 Sending template message to ${to}`);
-    console.log(`Template: ${templateName} (${languageCode})`);
-    
     const data = {
       type: 'template',
       template: {
@@ -326,12 +293,11 @@ export const sendTemplateMessage = async (to, templateName, languageCode = 'en_U
     // Add components if provided
     if (components && components.length > 0) {
       data.template.components = components;
-      console.log('Components:', JSON.stringify(components, null, 2));
     }
 
     return await sendMessage(to, data, doctor);
   } catch (error) {
-    console.error('❌ Error in sendTemplateMessage:', error.message);
+    console.error('Failed to send WhatsApp template message');
     throw error;
   }
 };
@@ -348,9 +314,6 @@ export const sendTemplateMessage = async (to, templateName, languageCode = 'en_U
  */
 export const sendDocument = async (to, filepath, filename, caption = '', doctor = null) => {
   try {
-    console.log(`📎 Sending document to ${to}`);
-    console.log(`   File: ${filename}`);
-
     // Get credentials
     const { token, phoneNumberId } = getCredentials(doctor);
 
@@ -368,8 +331,6 @@ export const sendDocument = async (to, filepath, filename, caption = '', doctor 
       contentType: 'application/pdf',
     });
 
-    console.log('📤 Uploading document to WhatsApp...');
-
     const uploadResponse = await axios.post(uploadUrl, formData, {
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -378,7 +339,6 @@ export const sendDocument = async (to, filepath, filename, caption = '', doctor 
     });
 
     const mediaId = uploadResponse.data.id;
-    console.log(`✅ Document uploaded. Media ID: ${mediaId}`);
 
     // Step 2: Send document message
     const messageData = {
@@ -395,15 +355,14 @@ export const sendDocument = async (to, filepath, filename, caption = '', doctor 
 
     const response = await sendMessage(to, messageData, doctor);
 
-    console.log('✅ Document sent successfully');
     return response;
 
   } catch (error) {
-    console.error('❌ Error sending document:', error.response?.data || error.message);
+    console.error('Failed to send WhatsApp document');
 
     // Handle specific errors
     if (error.response?.status === 413) {
-      console.error('⚠️  File too large. WhatsApp limit is 100MB for documents.');
+      console.error('WhatsApp document exceeds the provider size limit');
     }
 
     throw error;
