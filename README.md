@@ -24,6 +24,7 @@ flowchart LR
 The Node server, dashboard, and reminder worker are separate deployable applications.
 Reminder enqueueing is controlled by `USE_JAVA_REMINDERS`; keep it `false` until the
 worker, database schema, WhatsApp credentials, and Supabase JWT settings are ready.
+See [docs/deploy.md](docs/deploy.md) for container, Render, and Vercel deployment steps.
 
 ## Local development
 
@@ -76,6 +77,11 @@ Postgres instance). Run commands from the repository root unless noted.
    $env:PHONE_NUMBER_ID = "replace-with-whatsapp-phone-number-id"
    mvn spring-boot:run
    ```
+   Alternatively, after copying both backend and worker environment examples to `.env`
+   files and configuring real Supabase credentials for the Node backend, start the
+   containerized local stack from the repository root with `docker compose up --build`.
+   The included PostgreSQL instance is for local schema/worker development; it does not
+   replace the Supabase Auth and REST APIs used by the Node backend.
 6. Backend tests: `npm test`. Worker tests: from its folder, `mvn -B verify`.
    Dashboard production build: from its folder, `npm run build`.
 
