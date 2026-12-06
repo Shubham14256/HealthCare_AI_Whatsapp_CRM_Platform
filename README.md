@@ -36,6 +36,8 @@ Postgres instance). Run commands from the repository root unless noted.
    - Dashboard: `shubhstra-dashboard/.env.example` to `shubhstra-dashboard/.env.local`
    - Reminder worker: `shubhstra-reminder-service/.env.example` to
      `shubhstra-reminder-service/.env`
+   See [docs/local-e2e.md](docs/local-e2e.md) for a Supabase-backed end-to-end reminder
+   walkthrough and safe LOG-mode delivery.
 2. Replace placeholders with your own development credentials. Use
    `shubhstra-reminder-service/db/schema.sql` for a fresh Supabase project.
    **Do not run `shubhstra-reminder-service/db/000_local_supabase_roles.sql` on Supabase.**
@@ -121,6 +123,8 @@ dashboard `NEXT_PUBLIC_*` variables, or issue reports.
 | Reminder service | `ALLOWED_ORIGINS` | Allowed CORS origins, comma-separated |
 | Reminder service | `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID` | Fallback WhatsApp credentials when doctor-specific credentials are absent |
 | Reminder service | `WHATSAPP_API_VERSION`, `WHATSAPP_CONNECT_TIMEOUT`, `WHATSAPP_READ_TIMEOUT` | WhatsApp endpoint and HTTP timeouts |
+| Reminder service | `NOTIFICATION_MODE` | `WHATSAPP`, `LOG`, or unset for automatic selection (LOG when no doctor or master credentials are present) |
+| Reminder service local only | `SPRING_PROFILES_ACTIVE=local`, `NOTIFICATION_FAKE_FAILURE` (`OFF`, `RETRYABLE`, or `PERMANENT`) | Enables controlled retryable/permanent failure demos; rejected outside the `local` profile |
 | Reminder service | `WORKER_BATCH_SIZE`, `WORKER_LEASE_SECONDS`, `WORKER_POLL_DELAY_MS`, `WORKER_ID` | Worker claim batch, lease, polling, and instance identity |
 | Reminder service | `RETRY_BASE_SECONDS`, `RETRY_CAP_SECONDS` | Exponential retry delay bounds |
 | Reminder service | `DOCTOR_CACHE_TTL`, `ALLOW_EMAIL_FALLBACK` | Doctor lookup cache lifetime and opt-in legacy email identity fallback |

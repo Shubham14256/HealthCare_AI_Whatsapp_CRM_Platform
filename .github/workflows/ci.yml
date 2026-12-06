@@ -66,6 +66,9 @@ jobs:
           cache: maven
       - run: mvn -B verify
         working-directory: shubhstra-reminder-service
+      - name: Run PostgreSQL 16 integration tests
+        run: mvn -B -Pintegration-tests test-compile failsafe:integration-test failsafe:verify
+        working-directory: shubhstra-reminder-service
       - name: Build Docker images (no push)
         run: |
           docker build --tag shubhstra-backend:ci .

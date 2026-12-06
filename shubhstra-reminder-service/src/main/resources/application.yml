@@ -46,6 +46,10 @@ whatsapp:
   connect-timeout: ${WHATSAPP_CONNECT_TIMEOUT:5s}
   read-timeout: ${WHATSAPP_READ_TIMEOUT:10s}
 
+notification:
+  mode: ${NOTIFICATION_MODE:}
+  fake-failure: ${NOTIFICATION_FAKE_FAILURE:OFF}
+
 retry:
   base-seconds: ${RETRY_BASE_SECONDS:30}
   cap-seconds: ${RETRY_CAP_SECONDS:3600}

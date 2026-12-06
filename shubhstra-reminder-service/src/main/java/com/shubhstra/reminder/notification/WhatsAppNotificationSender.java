@@ -3,7 +3,9 @@ package com.shubhstra.reminder.notification;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -12,6 +14,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -35,22 +39,54 @@ public class WhatsAppNotificationSender implements NotificationSender {
     private final String masterAccessToken;
     private final String masterPhoneNumberId;
     private final ObjectMapper objectMapper;
+    private final NotificationMode configuredMode;
+    private final FakeFailureMode fakeFailureMode;
 
     public WhatsAppNotificationSender(
             RestClient whatsAppRestClient,
             @Value("${whatsapp.api-version:v18.0}") String apiVersion,
             @Value("${whatsapp.token:}") String masterAccessToken,
             @Value("${whatsapp.phone-number-id:}") String masterPhoneNumberId,
+            @Value("${notification.mode:}") String configuredMode,
+            @Value("${notification.fake-failure:OFF}") String fakeFailureMode,
+            Environment environment,
             ObjectMapper objectMapper) {
         this.restClient = whatsAppRestClient;
         this.apiVersion = apiVersion;
         this.masterAccessToken = masterAccessToken;
         this.masterPhoneNumberId = masterPhoneNumberId;
+        this.configuredMode = parseMode(configuredMode);
+        this.fakeFailureMode = parseFakeFailureMode(fakeFailureMode);
+        if (this.fakeFailureMode != FakeFailureMode.OFF
+                && !environment.acceptsProfiles(Profiles.of("local"))) {
+            throw new IllegalStateException("NOTIFICATION_FAKE_FAILURE requires the local Spring profile");
+        }
         this.objectMapper = objectMapper;
     }
 
     @Override
     public SendResult send(NotificationRequest request) {
+        if (fakeFailureMode != FakeFailureMode.OFF) {
+            logger.warn("Simulated {} notification failure for recipient={} template={}",
+                    fakeFailureMode, maskRecipient(request.recipient()), request.templateName());
+            if (fakeFailureMode == FakeFailureMode.RETRYABLE) {
+                throw new RetryableSendException(
+                        "DEMO_RETRYABLE", "Simulated retryable notification failure");
+            }
+            throw new PermanentSendException(
+                    "DEMO_PERMANENT", "Simulated permanent notification failure");
+        }
+
+        if (resolveMode(request) == NotificationMode.LOG) {
+            logger.info("LOG notification recipient={} template={}",
+                    maskRecipient(request.recipient()), request.templateName());
+            return new SendResult("log-" + UUID.randomUUID());
+        }
+
+        return sendWhatsApp(request);
+    }
+
+    private SendResult sendWhatsApp(NotificationRequest request) {
         boolean hasDoctorCredentials = StringUtils.hasText(request.doctorPhoneNumberId())
                 && StringUtils.hasText(request.doctorAccessToken());
         String phoneNumberId = hasDoctorCredentials
@@ -100,6 +136,57 @@ public class WhatsAppNotificationSender implements NotificationSender {
         }
 
         return new SendResult(response.messages().get(0).id());
+    }
+
+    private NotificationMode resolveMode(NotificationRequest request) {
+        if (configuredMode != null) {
+            return configuredMode;
+        }
+
+        boolean hasDoctorCredential = StringUtils.hasText(request.doctorPhoneNumberId())
+                || StringUtils.hasText(request.doctorAccessToken());
+        boolean hasMasterCredential = StringUtils.hasText(masterPhoneNumberId)
+                || StringUtils.hasText(masterAccessToken);
+        return hasDoctorCredential || hasMasterCredential
+                ? NotificationMode.WHATSAPP
+                : NotificationMode.LOG;
+    }
+
+    private String maskRecipient(String recipient) {
+        if (!StringUtils.hasText(recipient)) {
+            return "[REDACTED]";
+        }
+        String digits = recipient.replaceAll("\\D", "");
+        if (digits.isEmpty()) {
+            return "[REDACTED]";
+        }
+        if (digits.length() <= 4) {
+            return "*".repeat(digits.length());
+        }
+        return "*".repeat(digits.length() - 4) + digits.substring(digits.length() - 4);
+    }
+
+    private NotificationMode parseMode(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return NotificationMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("NOTIFICATION_MODE must be WHATSAPP or LOG", exception);
+        }
+    }
+
+    private FakeFailureMode parseFakeFailureMode(String value) {
+        if (!StringUtils.hasText(value)) {
+            return FakeFailureMode.OFF;
+        }
+        try {
+            return FakeFailureMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "NOTIFICATION_FAKE_FAILURE must be OFF, RETRYABLE, or PERMANENT", exception);
+        }
     }
 
     private void throwClassifiedFailure(
@@ -173,5 +260,16 @@ public class WhatsAppNotificationSender implements NotificationSender {
     }
 
     private record WhatsAppMessage(String id) {
+    }
+
+    private enum NotificationMode {
+        WHATSAPP,
+        LOG
+    }
+
+    private enum FakeFailureMode {
+        OFF,
+        RETRYABLE,
+        PERMANENT
     }
 }
