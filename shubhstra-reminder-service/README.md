@@ -17,9 +17,11 @@ Requirements: Java 17, Maven, and Docker Compose.
    docker compose up -d postgres
    ```
 
-   The ordered SQL files create local Supabase-compatible roles, the outbox tables, and the enqueue
-   function. They run only when PostgreSQL initializes a new data volume; apply later migrations
-   manually to an existing database.
+   Compose mounts the local role setup, outbox tables, and enqueue function into the local
+   PostgreSQL container. They run only when PostgreSQL initializes a new data volume; apply
+   later local SQL changes manually to an existing database.
+   **`db/000_local_supabase_roles.sql` is local-only and must never be run on Supabase.**
+   Supabase manages its own `anon`, `authenticated`, and `service_role` roles.
 2. Set the database environment variables if using non-default local credentials:
 
    ```powershell
@@ -28,7 +30,7 @@ Requirements: Java 17, Maven, and Docker Compose.
    $env:DB_PASSWORD = "shubhstra"
    $env:SUPABASE_URL = "https://your-project.supabase.co"
    $env:SUPABASE_JWKS_URL = "https://your-project.supabase.co/auth/v1/.well-known/jwks.json"
-   $env:ALLOWED_ORIGINS = "http://localhost:3000"
+   $env:ALLOWED_ORIGINS = "http://localhost:3001"
    ```
 3. Start the service:
 
