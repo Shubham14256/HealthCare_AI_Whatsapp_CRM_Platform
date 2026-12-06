@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shubhstra_reminders}
+      POSTGRES_USER: ${POSTGRES_USER:-shubhstra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shubhstra}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - reminder-postgres-data:/var/lib/postgresql/data
+      - ./db/000_local_supabase_roles.sql:/docker-entrypoint-initdb.d/000_local_supabase_roles.sql:ro
+      - ./db/001_reminder_outbox.sql:/docker-entrypoint-initdb.d/001_reminder_outbox.sql:ro
+      - ./db/002_enqueue_reminder_event.sql:/docker-entrypoint-initdb.d/002_enqueue_reminder_event.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  reminder-postgres-data:

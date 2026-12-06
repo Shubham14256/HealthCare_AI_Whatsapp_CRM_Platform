@@ -1,0 +1,65 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: shubhstra-reminder-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/shubhstra_reminders}
+    username: ${DB_USER:shubhstra}
+    password: ${DB_PASSWORD:shubhstra}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        format_sql: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+info:
+  app:
+    version: 0.1.0-SNAPSHOT
+
+worker:
+  batch-size: ${WORKER_BATCH_SIZE:3}
+  lease-seconds: ${WORKER_LEASE_SECONDS:60}
+  poll-delay-ms: ${WORKER_POLL_DELAY_MS:5000}
+  id: ${WORKER_ID:${HOSTNAME:localhost}-${random.uuid}}
+
+whatsapp:
+  api-version: ${WHATSAPP_API_VERSION:v18.0}
+  token: ${WHATSAPP_TOKEN:}
+  phone-number-id: ${PHONE_NUMBER_ID:}
+  connect-timeout: ${WHATSAPP_CONNECT_TIMEOUT:5s}
+  read-timeout: ${WHATSAPP_READ_TIMEOUT:10s}
+
+retry:
+  base-seconds: ${RETRY_BASE_SECONDS:30}
+  cap-seconds: ${RETRY_CAP_SECONDS:3600}
+
+security:
+  allowed-origins: ${ALLOWED_ORIGINS:}
+  doctor-cache-ttl: ${DOCTOR_CACHE_TTL:60s}
+  allow-email-fallback: ${ALLOW_EMAIL_FALLBACK:false}
+  jwt:
+    jwks-uri: ${SUPABASE_JWKS_URL:}
+    secret: ${SUPABASE_JWT_SECRET:}
+    issuer: ${SUPABASE_URL}/auth/v1
+
+logging:
+  structured:
+    format:
+      console: logstash

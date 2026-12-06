@@ -1,0 +1,38 @@
+# Dependencies and generated build output
+node_modules/
+.next/
+out/
+dist/
+build/
+target/
+coverage/
+
+# Local environment files; keep checked-in templates only
+.env*
+!.env.example
+!**/.env.example
+
+# Credentials, signing keys, and local certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+
+# Logs and local data
+*.log
+npm-debug.log*
+logs/
+.vercel/
+.railway/
+
+# IDE and operating-system files
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

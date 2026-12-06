@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.SERVICE_DIR = fileExists('pom.xml') ? '.' : 'shubhstra-reminder-service'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir(env.SERVICE_DIR) {
+                    sh 'mvn -B -DskipTests package'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir(env.SERVICE_DIR) {
+                    sh 'mvn -B test -DargLine=-Dnet.bytebuddy.experimental=true'
+                }
+            }
+            post {
+                always {
+                    junit '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Docker build') {
+            steps {
+                dir(env.SERVICE_DIR) {
+                    sh 'docker build -t shubhstra-reminder-service:${BUILD_NUMBER} .'
+                }
+            }
+        }
+    }
+}
