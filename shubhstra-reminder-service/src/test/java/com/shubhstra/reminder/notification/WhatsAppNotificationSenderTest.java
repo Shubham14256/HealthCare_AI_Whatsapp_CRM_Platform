@@ -4,10 +4,17 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -44,7 +51,117 @@ class WhatsAppNotificationSenderTest {
                 "v18.0",
                 MASTER_TOKEN,
                 "master-phone-id",
+                "WHATSAPP",
+                "OFF",
+                new MockEnvironment(),
                 new ObjectMapper());
+    }
+
+    @Test
+    void should_useLogModeAndMaskRecipient_whenWhatsAppCredentialsAreAbsent() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer logServer = MockRestServiceServer.bindTo(builder).build();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        Logger logger = (Logger) LoggerFactory.getLogger(WhatsAppNotificationSender.class);
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            WhatsAppNotificationSender logSender = new WhatsAppNotificationSender(
+                    builder.build(),
+                    "v18.0",
+                    "",
+                    "",
+                    "",
+                    "OFF",
+                    new MockEnvironment(),
+                    new ObjectMapper());
+
+            SendResult result = logSender.send(request());
+            String logMessages = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .collect(Collectors.joining("\n"));
+
+            assertThat(result.providerMessageId()).startsWith("log-");
+            assertThat(logMessages)
+                    .contains("*******4567", "appointment_reminder")
+                    .doesNotContain(RECIPIENT, MASTER_TOKEN);
+            logServer.verify();
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    void should_useLogMode_whenLogIsExplicitlyConfiguredWithWhatsAppCredentials() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer logServer = MockRestServiceServer.bindTo(builder).build();
+        WhatsAppNotificationSender logSender = new WhatsAppNotificationSender(
+                builder.build(),
+                "v18.0",
+                MASTER_TOKEN,
+                "master-phone-id",
+                "LOG",
+                "OFF",
+                new MockEnvironment(),
+                new ObjectMapper());
+
+        SendResult result = logSender.send(request());
+
+        assertThat(result.providerMessageId()).startsWith("log-");
+        logServer.verify();
+    }
+
+    @Test
+    void should_logConfiguredMode_whenApplicationIsReady() {
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        Logger logger = (Logger) LoggerFactory.getLogger(WhatsAppNotificationSender.class);
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            sender.logNotificationMode();
+
+            String logMessages = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .collect(Collectors.joining("\n"));
+            assertThat(logMessages).contains("Notification mode active: WHATSAPP");
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    void should_throwRetryable_whenLocalRetryableFailureIsEnabled() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("local");
+        WhatsAppNotificationSender localSender = createSender(
+                "LOG", "RETRYABLE", environment);
+
+        assertThatThrownBy(() -> localSender.send(request()))
+                .isInstanceOfSatisfying(RetryableSendException.class, failure ->
+                        assertThat(failure.providerErrorCode()).isEqualTo("DEMO_RETRYABLE"));
+    }
+
+    @Test
+    void should_throwPermanent_whenLocalPermanentFailureIsEnabled() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("local");
+        WhatsAppNotificationSender localSender = createSender(
+                "LOG", "PERMANENT", environment);
+
+        assertThatThrownBy(() -> localSender.send(request()))
+                .isInstanceOfSatisfying(PermanentSendException.class, failure ->
+                        assertThat(failure.providerErrorCode()).isEqualTo("DEMO_PERMANENT"));
+    }
+
+    @Test
+    void should_rejectFakeFailure_whenLocalProfileIsNotActive() {
+        assertThatThrownBy(() -> createSender("LOG", "RETRYABLE", new MockEnvironment()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("local Spring profile");
     }
 
     @Test
@@ -163,6 +280,23 @@ class WhatsAppNotificationSenderTest {
                 List.of(Map.of("type", "body", "parameters", List.of())),
                 null,
                 null);
+    }
+
+    private WhatsAppNotificationSender createSender(
+            String mode,
+            String fakeFailureMode,
+            Environment environment) {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer.bindTo(builder).build();
+        return new WhatsAppNotificationSender(
+                builder.build(),
+                "v18.0",
+                "",
+                "",
+                mode,
+                fakeFailureMode,
+                environment,
+                new ObjectMapper());
     }
 
     private org.springframework.test.web.client.ResponseCreator providerError(

@@ -1,15 +1,20 @@
 server:
   port: ${PORT:8080}
+  shutdown: graceful
 
 spring:
   application:
     name: shubhstra-reminder-service
+  main:
+    lazy-initialization: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/shubhstra_reminders}
     username: ${DB_USER:shubhstra}
     password: ${DB_PASSWORD:shubhstra}
     hikari:
-      maximum-pool-size: 5
+      maximum-pool-size: 3
       minimum-idle: 1
   jpa:
     open-in-view: false
@@ -26,8 +31,12 @@ management:
         include: health,info
   endpoint:
     health:
+      show-details: never
       probes:
-        enabled: true
+        enabled: false
+  health:
+    db:
+      enabled: false
 
 info:
   app:
@@ -45,6 +54,10 @@ whatsapp:
   phone-number-id: ${PHONE_NUMBER_ID:}
   connect-timeout: ${WHATSAPP_CONNECT_TIMEOUT:5s}
   read-timeout: ${WHATSAPP_READ_TIMEOUT:10s}
+
+notification:
+  mode: ${NOTIFICATION_MODE:}
+  fake-failure: ${NOTIFICATION_FAKE_FAILURE:OFF}
 
 retry:
   base-seconds: ${RETRY_BASE_SECONDS:30}

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ import com.shubhstra.reminder.repository.OutboxRepository;
 import com.shubhstra.reminder.repository.OutboxStateRepository;
 
 @Service
+@Lazy(false)
 public class ReminderWorker {
 
     private static final Logger logger = LoggerFactory.getLogger(ReminderWorker.class);
