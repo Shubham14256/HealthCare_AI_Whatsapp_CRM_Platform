@@ -80,7 +80,8 @@ An event owned by another doctor returns 404, just like an unknown event.
 
 ## Render deployment
 
-Create a Docker **Web Service** from this directory and configure:
+Use the repository's [deployment guide](../docs/deploy.md) and `render.yaml` Blueprint
+to create the Docker Web Service. Configure:
 
 - `DB_URL`, `DB_USER`, `DB_PASSWORD`
 - `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`
@@ -91,7 +92,7 @@ Create a Docker **Web Service** from this directory and configure:
 - `PORT` (Render supplies this)
 
 The container health check uses `/actuator/health`. Keep JWT signing secrets in Render's
-environment settings, never in the Dockerfile, Jenkinsfile, or source control.
+environment settings, never in the Dockerfile or source control.
 
 Use the PostgreSQL direct connection or session-mode pooler for this worker. Do not use
 transaction-pooling mode: worker claiming relies on PostgreSQL row locks with `FOR UPDATE SKIP LOCKED`,

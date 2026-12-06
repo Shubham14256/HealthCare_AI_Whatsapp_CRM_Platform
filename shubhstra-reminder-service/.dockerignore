@@ -1,4 +1,14 @@
 .git
 .idea
 .vscode
-target
+**/.git
+**/.idea
+**/.vscode
+**/target
+**/.env
+**/.env.*
+*.iml
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

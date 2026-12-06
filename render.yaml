@@ -1,0 +1,72 @@
+services:
+  - type: web
+    name: shubhstra-backend
+    runtime: node
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.19.0
+      - key: NODE_ENV
+        value: production
+      - key: WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: PHONE_NUMBER_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: USE_JAVA_REMINDERS
+        value: "false"
+
+  - type: web
+    name: shubhstra-reminder-service
+    runtime: docker
+    dockerContext: ./shubhstra-reminder-service
+    dockerfilePath: ./shubhstra-reminder-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        value: v18.0
+      - key: WORKER_BATCH_SIZE
+        value: "3"
+      - key: WORKER_LEASE_SECONDS
+        value: "60"
+      - key: WORKER_POLL_DELAY_MS
+        value: "5000"
+      - key: RETRY_BASE_SECONDS
+        value: "30"
+      - key: RETRY_CAP_SECONDS
+        value: "3600"
+      - key: DOCTOR_CACHE_TTL
+        value: 60s
+      - key: ALLOW_EMAIL_FALLBACK
+        value: "false"

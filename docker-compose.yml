@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shubhstra_reminders}
+      POSTGRES_USER: ${POSTGRES_USER:-shubhstra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - shubhstra-postgres-data:/var/lib/postgresql/data
+      - ./shubhstra-reminder-service/db/000_local_supabase_roles.sql:/docker-entrypoint-initdb.d/000_local_supabase_roles.sql:ro
+      - ./shubhstra-reminder-service/db/schema.sql:/docker-entrypoint-initdb.d/010_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - ./.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    restart: unless-stopped
+
+  reminder-service:
+    build:
+      context: ./shubhstra-reminder-service
+      dockerfile: Dockerfile
+    env_file:
+      - ./shubhstra-reminder-service/.env
+    environment:
+      DB_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-shubhstra_reminders}"
+      DB_USER: ${POSTGRES_USER:-shubhstra}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      PORT: "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${REMINDER_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  shubhstra-postgres-data:
