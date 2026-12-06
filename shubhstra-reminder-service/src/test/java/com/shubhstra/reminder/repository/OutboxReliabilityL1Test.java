@@ -121,8 +121,6 @@ class OutboxReliabilityL1Test {
             assertThat(Stream.concat(first.stream(), second.stream())
                     .map(ReminderEvent::getId)
                     .toList()).containsExactly(eventId);
-            assertThat(first.stream().map(ReminderEvent::getId).toList())
-                    .doesNotContainAnyElementsOf(second.stream().map(ReminderEvent::getId).toList());
         } finally {
             start.countDown();
             workers.shutdownNow();
