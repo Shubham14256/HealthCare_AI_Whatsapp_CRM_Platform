@@ -6,6 +6,20 @@
 import supabase from '../config/supabaseClient.js';
 import { getIndiaDateString, getIndiaTimeString } from '../utils/clinicTime.js';
 
+export const getDoctorById = async (doctorId) => {
+  if (!doctorId) return null;
+
+  const { data, error } = await supabase
+    .from('doctors')
+    .select('*')
+    .eq('id', doctorId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+};
+
 /**
  * Get doctor by phone number
  * @param {string} phoneNumber - The phone number to search for (display_phone_number from webhook)
@@ -21,8 +35,6 @@ export const getDoctorByPhone = async (phoneNumber) => {
     // Clean phone number (remove spaces, dashes, plus signs, etc.)
     const cleanedPhone = phoneNumber.replace(/[\s\-\(\)\+]/g, '');
 
-    console.log(`🔍 Searching for doctor with phone: ${cleanedPhone}`);
-
     // Query the doctors table
     const { data, error } = await supabase
       .from('doctors')
@@ -34,7 +46,6 @@ export const getDoctorByPhone = async (phoneNumber) => {
     if (error) {
       // If error is "PGRST116" it means no rows found
       if (error.code === 'PGRST116') {
-        console.log(`ℹ️  No doctor found with phone: ${cleanedPhone}`);
         return null;
       }
       
@@ -44,7 +55,6 @@ export const getDoctorByPhone = async (phoneNumber) => {
     }
 
     if (data) {
-      console.log(`✅ Doctor found: ${data.name} (ID: ${data.id})`);
       return data;
     }
 
@@ -364,7 +374,6 @@ export const addExternalDoctor = async (name, phoneNumber, commissionPercentage 
 
     if (error) {
       if (error.code === '23505') { // Unique constraint violation
-        console.log(`ℹ️  External doctor already exists: ${phoneNumber}`);
         // Return existing doctor
         const { data: existing } = await supabase
           .from('external_doctors')
@@ -399,8 +408,6 @@ export const linkPatientToDoctor = async (patientPhone, externalDoctorName) => {
       return false;
     }
 
-    console.log(`🔗 Linking patient ${patientPhone} to doctor ${externalDoctorName}`);
-
     // Find external doctor by name
     const { data: externalDoctor, error: doctorError } = await supabase
       .from('external_doctors')
@@ -422,7 +429,6 @@ export const linkPatientToDoctor = async (patientPhone, externalDoctorName) => {
       .single();
 
     if (patientError || !patient) {
-      console.log(`❌ Patient not found: ${patientPhone}`);
       return false;
     }
 
@@ -438,8 +444,6 @@ export const linkPatientToDoctor = async (patientPhone, externalDoctorName) => {
     }
 
     console.log(`✅ Patient linked successfully!`);
-    console.log(`   Patient: ${patient.name}`);
-    console.log(`   Referred by: ${externalDoctor.name}`);
     console.log(`   Commission: ${externalDoctor.commission_percentage}%`);
 
     return true;

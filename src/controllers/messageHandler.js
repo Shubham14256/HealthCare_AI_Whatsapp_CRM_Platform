@@ -27,15 +27,11 @@ export const handleIncomingMessage = async (from, messageBody, doctor) => {
     const normalizedMessage = messageBody.toLowerCase().trim();
 
     console.log('\n🤖 Processing text message logic...');
-    console.log('Patient:', from);
-    console.log('Message:', messageBody);
-    console.log('Doctor:', doctor.name);
 
     // Get patient details for language preference
     const patient = await getPatientByPhone(from);
     const language = patient?.preferred_language || 'en';
 
-    console.log(`🌐 Patient language: ${language}`);
 
     // Check if message is from doctor (for admin commands)
     const isDoctorMessage = from === doctor.phone_number;
@@ -71,7 +67,6 @@ export const handleIncomingMessage = async (from, messageBody, doctor) => {
     // Check if AI bot is paused (doctor is chatting manually)
     if (patient && patient.is_bot_paused === true) {
       console.log('🚫 AI Bot paused for this patient - Doctor is handling manually');
-      console.log(`   Patient: ${patient.name || from}`);
       // Don't send AI response - just save message and exit
       await saveIncomingMessage(from, messageBody, doctor.id, patient.id);
       return;
@@ -213,7 +208,7 @@ export const handleIncomingMessage = async (from, messageBody, doctor) => {
     console.log('✅ AI response sent successfully');
 
   } catch (error) {
-    console.error('❌ Error in handleIncomingMessage:', error);
+    console.error('Failed to process incoming WhatsApp message');
     await sendErrorMessage(from, doctor);
   }
 };
@@ -228,15 +223,8 @@ export const handleInteractiveResponse = async (from, interactive, doctor) => {
   try {
     // Get the selected option ID
     const responseId = interactive.list_reply?.id || interactive.button_reply?.id;
-    const responseTitle = interactive.list_reply?.title || interactive.button_reply?.title;
 
     console.log('\n🎯 Processing interactive response...');
-    console.log('Patient:', from);
-    console.log('Selected ID:', responseId);
-    console.log('Selected Title:', responseTitle);
-    console.log('Doctor:', doctor.name);
-    console.log('🔍 DEBUG: Checking responseId type:', typeof responseId);
-    console.log('🔍 DEBUG: responseId value:', JSON.stringify(responseId));
 
     if (!responseId) {
       console.warn('⚠️  No response ID found in interactive message');
@@ -304,12 +292,11 @@ export const handleInteractiveResponse = async (from, interactive, doctor) => {
         break;
 
       default:
-        console.log(`ℹ️  Unknown option selected: ${responseId}`);
         await sendTextMessage(from, 'Sorry, I didn\'t understand that option. Type *Menu* to see available options.', doctor);
     }
 
   } catch (error) {
-    console.error('❌ Error in handleInteractiveResponse:', error);
+    console.error('Failed to process interactive WhatsApp response');
     await sendErrorMessage(from, doctor);
   }
 };
@@ -405,7 +392,7 @@ const handleBookAppointment = async (from, doctor) => {
       .single();
 
     if (error && error.code !== 'PGRST116') {
-      console.error('❌ Error fetching config:', error);
+      console.error('Could not fetch clinic configuration');
     }
 
     const calendlyLink = config?.calendly_link;
@@ -431,7 +418,7 @@ const handleBookAppointment = async (from, doctor) => {
       console.log('✅ Fallback booking message sent (no Calendly link configured)');
     }
   } catch (error) {
-    console.error('❌ Error in handleBookAppointment:', error);
+    console.error('Failed to handle appointment booking request');
     await sendErrorMessage(from, doctor);
   }
 };
@@ -499,7 +486,7 @@ const handleRatingResponse = async (from, rating, doctor, language = 'en') => {
       .single();
 
     if (error && error.code !== 'PGRST116') {
-      console.error('❌ Error fetching config:', error);
+      console.error('Could not fetch clinic configuration');
     }
 
     const reviewLink = config?.review_link;
@@ -567,7 +554,7 @@ const sendErrorMessage = async (from, doctor = null) => {
       doctor
     );
   } catch (sendError) {
-    console.error('❌ Failed to send error message to patient:', sendError);
+    console.error('Failed to send an error response to the patient');
   }
 };
 
@@ -595,7 +582,7 @@ const saveIncomingMessage = async (from, messageBody, doctorId, patientId) => {
     if (error) throw error;
     console.log('✅ Incoming message saved to database');
   } catch (error) {
-    console.error('❌ Error saving incoming message:', error);
+    console.error('Failed to save incoming WhatsApp message');
   }
 };
 
@@ -656,7 +643,7 @@ const handleDoctorSearch = async (from, messageBody, doctor) => {
     console.log(`✅ Search results sent (${patients.length} patients)`);
 
   } catch (error) {
-    console.error('❌ Error in handleDoctorSearch:', error);
+    console.error('Failed to handle doctor patient-search request');
     await sendTextMessage(from, '❌ Error searching patients. Please try again.', doctor);
   }
 };
@@ -699,7 +686,7 @@ const handleDoctorQueue = async (from, doctor) => {
     console.log(`✅ Queue status sent (${queue.length} appointments)`);
 
   } catch (error) {
-    console.error('❌ Error in handleDoctorQueue:', error);
+    console.error('Failed to handle doctor queue request');
     await sendTextMessage(from, '❌ Error fetching queue. Please try again.', doctor);
   }
 };
@@ -759,7 +746,7 @@ const handleSocialMediaRequest = async (from, doctor, language = 'en') => {
     console.log('✅ Social media links sent successfully');
 
   } catch (error) {
-    console.error('❌ Error in handleSocialMediaRequest:', error);
+    console.error('Failed to handle clinic social-links request');
     await sendErrorMessage(from, doctor);
   }
 };
@@ -804,7 +791,7 @@ const handleReferralRequest = async (from, patient, language = 'en', doctor = nu
     console.log(`✅ Referral code sent: ${referralCode}`);
 
   } catch (error) {
-    console.error('❌ Error in handleReferralRequest:', error);
+    console.error('Failed to handle referral-code request');
     await sendErrorMessage(from, doctor);
   }
 };
@@ -819,9 +806,6 @@ const handleReferralRequest = async (from, patient, language = 'en', doctor = nu
 export const handleImageMessage = async (from, imageData, doctor) => {
   try {
     console.log('\n📸 Processing image message...');
-    console.log('Patient:', from);
-    console.log('Image ID:', imageData.id);
-    console.log('MIME Type:', imageData.mime_type);
 
     // Send acknowledgment message
     await sendTextMessage(from, '📸 Analyzing your medical report... Please wait a moment.', doctor);
@@ -850,7 +834,7 @@ export const handleImageMessage = async (from, imageData, doctor) => {
     console.log('✅ Medical report analysis sent successfully');
 
   } catch (error) {
-    console.error('❌ Error in handleImageMessage:', error);
+    console.error('Failed to process incoming medical image');
     await sendTextMessage(
       from,
       '❌ Sorry, I encountered an error analyzing the image. Please try again or type \'Hi\' to see the menu.',
@@ -871,8 +855,6 @@ const getWhatsAppMediaUrl = async (mediaId) => {
       return null;
     }
 
-    console.log(`🔍 Fetching media URL for ID: ${mediaId}`);
-
     // Import axios
     const axios = (await import('axios')).default;
 
@@ -888,12 +870,10 @@ const getWhatsAppMediaUrl = async (mediaId) => {
     );
 
     const mediaUrl = response.data.url;
-    console.log(`✅ Media URL retrieved: ${mediaUrl.substring(0, 50)}...`);
-
     return mediaUrl;
 
-  } catch (error) {
-    console.error('❌ Error fetching media URL:', error.response?.data || error.message);
+  } catch {
+    console.error('Could not fetch WhatsApp media');
     return null;
   }
 };
@@ -914,8 +894,6 @@ const handleDoctorReport = async (from, messageBody, doctor) => {
       await sendTextMessage(from, '❌ Please provide a patient name.\n\nUsage: /report <patient name>', doctor);
       return;
     }
-
-    console.log(`📄 Doctor requested report for: "${patientName}"`);
 
     // Search for patient
     const { data: patients, error } = await supabase
@@ -945,8 +923,6 @@ const handleDoctorReport = async (from, messageBody, doctor) => {
 
     // Single patient found - generate report
     const patient = patients[0];
-    console.log(`✅ Patient found: ${patient.name} (${patient.id})`);
-
     await sendTextMessage(from, `📄 Generating report for ${patient.name}... Please wait.`, doctor);
 
     // Import PDF service
@@ -954,7 +930,7 @@ const handleDoctorReport = async (from, messageBody, doctor) => {
     const { sendDocument } = await import('../services/whatsappService.js');
 
     // Generate PDF
-    const pdfPath = await generatePatientReport(patient.id);
+    const pdfPath = await generatePatientReport(patient.id, doctor.id);
 
     if (!pdfPath) {
       await sendTextMessage(from, '❌ Error generating report. Please try again.', doctor);
@@ -971,7 +947,7 @@ const handleDoctorReport = async (from, messageBody, doctor) => {
     deletePDF(pdfPath);
 
   } catch (error) {
-    console.error('❌ Error in handleDoctorReport:', error);
+    console.error('Failed to generate patient report');
     await sendTextMessage(from, '❌ Error generating report. Please try again.', doctor);
   }
 };
@@ -1018,7 +994,7 @@ const handleDoctorNetwork = async (from, doctor) => {
     console.log(`✅ Network info sent (${network.length} doctors)`);
 
   } catch (error) {
-    console.error('❌ Error in handleDoctorNetwork:', error);
+    console.error('Failed to load doctor referral network');
     await sendTextMessage(from, '❌ Error fetching network. Please try again.', doctor);
   }
 };

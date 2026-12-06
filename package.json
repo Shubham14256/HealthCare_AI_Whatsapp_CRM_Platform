@@ -8,7 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "lint": "node scripts/lint.js",
-    "test": "node --test test/clinicTime.test.js test/doctorAuth.test.js"
+    "test": "node --test test/clinicTime.test.js test/doctorAuth.test.js test/metaWebhookSignature.test.js"
   },
   "keywords": [
     "whatsapp",

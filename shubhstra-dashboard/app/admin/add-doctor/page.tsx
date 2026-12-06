@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserPlus, Building2, Phone, Mail, Lock, Key } from 'lucide-react';
+import { createClient } from '@/utils/supabase/client';
 
 export default function AddDoctorPage() {
   const router = useRouter();
@@ -44,11 +45,18 @@ export default function AddDoctorPage() {
         throw new Error('Please fill in all required fields');
       }
 
+      const supabase = createClient();
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session) {
+        throw new Error('Please sign in again before creating a doctor account.');
+      }
+
       // Call API route to create user and doctor
       const response = await fetch('/api/admin/create-doctor', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify(formData),
       });
@@ -81,7 +89,6 @@ export default function AddDoctorPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
     } catch (err: any) {
-      console.error('Error creating doctor:', err);
       setError(err.message || 'Failed to create doctor');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
@@ -168,13 +175,13 @@ export default function AddDoctorPage() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
-                    type="text"
+                    type="password"
                     required
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    placeholder="Minimum 6 characters"
-                    minLength={6}
+                    placeholder="Minimum 12 characters"
+                    minLength={12}
                   />
                 </div>
                 <p className="text-xs text-gray-500 mt-1">Doctor will use this to login to dashboard</p>
@@ -216,10 +223,10 @@ export default function AddDoctorPage() {
                     value={formData.phone_number}
                     onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
                     className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    placeholder="919876543210"
+                    placeholder="+919876543210"
                   />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Format: Country code + number (no spaces or +)</p>
+                <p className="text-xs text-gray-500 mt-1">Use E.164 format, for example +919876543210</p>
               </div>
 
               <div>
