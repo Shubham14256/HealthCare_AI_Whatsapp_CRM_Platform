@@ -12,7 +12,7 @@ export default function PaymentPage() {
 
   // Real UPI details
   const UPI_ID = 'solatannasaheb56@okicici';
-  const UPI_NAME = 'Shubhstra_Tech';
+  const UPI_NAME = 'Shubhstra_AI_CRM';
   const AMOUNT = '999';
   const SUPPORT_NUMBER = '919021816728';
   const SUPPORT_DISPLAY = '+91 9021816728';
