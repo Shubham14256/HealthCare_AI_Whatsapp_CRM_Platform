@@ -5,6 +5,9 @@ Spring Boot reminder worker. The Node.js backend handles webhooks and clinic wor
 the dashboard supports staff operations; the Java worker delivers reminders from the
 Postgres outbox with leases, retries, and dead-lettering.
 
+<img width="300" height="533" alt="demo" src="https://github.com/user-attachments/assets/f0faa3d6-2779-42c0-b107-11a4df05490f" />
+
+
 ## Architecture
 
 ```mermaid
